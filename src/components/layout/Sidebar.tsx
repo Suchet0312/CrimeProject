@@ -7,14 +7,11 @@ import {
   FileText, 
   Home, 
   Search, 
-  Settings, 
-  Shield, 
-  Users,
-  Menu,
   LogOut,
   User,
   FileSearch,
-  BarChart
+  BarChart,
+  Menu
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -38,11 +35,8 @@ export function Sidebar({ isMobile }: SidebarProps) {
     { name: "Criminals", path: "/criminals", icon: <User className="h-5 w-5" /> },
     { name: "FIR Management", path: "/fir", icon: <FileSearch className="h-5 w-5" /> },
     { name: "Investigations", path: "/investigations", icon: <BarChart className="h-5 w-5" /> },
-    { name: "Personnel", path: "/personnel", icon: <Users className="h-5 w-5" /> },
-    { name: "Evidence", path: "/evidence", icon: <Shield className="h-5 w-5" /> },
     { name: "Search & Query", path: "/search", icon: <Search className="h-5 w-5" /> },
     { name: "Database Admin", path: "/admin", icon: <Database className="h-5 w-5" /> },
-    { name: "Settings", path: "/settings", icon: <Settings className="h-5 w-5" /> },
   ];
 
   return (

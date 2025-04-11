@@ -39,10 +39,7 @@ const App = () => (
               <Route path="/fir" element={<FIR />} />
               <Route path="/investigations" element={<Investigations />} />
               <Route path="/search" element={<Search />} />
-              <Route path="/personnel" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/evidence" element={<Dashboard />} /> {/* Placeholder */}
               <Route path="/admin" element={<Dashboard />} /> {/* Placeholder */}
-              <Route path="/settings" element={<Dashboard />} /> {/* Placeholder */}
             </Route>
             
             {/* 404 Route */}
