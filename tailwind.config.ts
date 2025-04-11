@@ -1,3 +1,4 @@
+
 import type { Config } from "tailwindcss";
 
 export default {
@@ -61,6 +62,14 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
+				},
+				crime: {
+					orange: "#F97316",
+					black: "#000000",
+					dark: "#111111",
+					light: "#FFFFFF",
+					"orange-light": "#FB923C",
+					"orange-dark": "#EA580C"
 				}
 			},
 			borderRadius: {
