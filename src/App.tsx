@@ -12,6 +12,9 @@ import Search from "./pages/Search";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import NotFound from "./pages/NotFound";
+import Criminals from "./pages/Criminals";
+import FIR from "./pages/FIR";
+import Investigations from "./pages/Investigations";
 
 const queryClient = new QueryClient();
 
@@ -32,6 +35,9 @@ const App = () => (
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/records" element={<Records />} />
+              <Route path="/criminals" element={<Criminals />} />
+              <Route path="/fir" element={<FIR />} />
+              <Route path="/investigations" element={<Investigations />} />
               <Route path="/search" element={<Search />} />
               <Route path="/personnel" element={<Dashboard />} /> {/* Placeholder */}
               <Route path="/evidence" element={<Dashboard />} /> {/* Placeholder */}
