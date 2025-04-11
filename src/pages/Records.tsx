@@ -7,7 +7,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { FileText, Plus, Edit, Trash2, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -22,7 +21,6 @@ type CrimeRecord = {
   status: string;
   assignedto: string;
   actions: string;
-  description?: string; // Optional field for UI purposes
 };
 
 // Type for new record form state
@@ -45,8 +43,7 @@ const Records = () => {
     location: "",
     status: "Open",
     assignedto: "",
-    actions: "",
-    description: ""
+    actions: ""
   });
 
   // Fetch records from Supabase
@@ -127,8 +124,7 @@ const Records = () => {
         location: "",
         status: "Open",
         assignedto: "",
-        actions: "",
-        description: ""
+        actions: ""
       });
       setIsAddDialogOpen(false);
       toast.success("Crime record added successfully");
@@ -427,15 +423,6 @@ const Records = () => {
                 className="bg-secondary border-muted"
               />
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea 
-                id="description" 
-                value={newRecord.description || ''}
-                onChange={(e) => setNewRecord({...newRecord, description: e.target.value})}
-                className="h-20 bg-secondary border-muted"
-              />
-            </div>
           </div>
           <DialogFooter>
             <Button 
@@ -506,14 +493,6 @@ const Records = () => {
                   <div className="text-crime-light">{currentRecord.actions}</div>
                 </div>
               </div>
-              {currentRecord.description && (
-                <div>
-                  <div className="text-sm text-muted-foreground">Description</div>
-                  <div className="text-crime-light mt-1 p-3 bg-muted rounded-md">
-                    {currentRecord.description}
-                  </div>
-                </div>
-              )}
             </div>
           )}
           <DialogFooter>
@@ -601,15 +580,6 @@ const Records = () => {
                   value={currentRecord.actions}
                   onChange={(e) => setCurrentRecord({...currentRecord, actions: e.target.value})}
                   className="bg-secondary border-muted"
-                />
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="edit-description">Description</Label>
-                <Textarea 
-                  id="edit-description" 
-                  value={currentRecord.description || ''}
-                  onChange={(e) => setCurrentRecord({...currentRecord, description: e.target.value})}
-                  className="h-20 bg-secondary border-muted"
                 />
               </div>
             </div>
