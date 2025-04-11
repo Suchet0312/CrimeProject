@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,113 +10,233 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FileText, Plus, Edit, Trash2, Eye } from "lucide-react";
 import { toast } from "sonner";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
-// Mock data for demonstration
-const initialRecords = [
-  { 
-    id: "CR-4582", 
-    type: "Theft", 
-    date: "2025-03-15", 
-    location: "Downtown", 
-    status: "Open",
-    description: "Shoplifting incident at Main Street Mall",
-    assignedTo: "Officer Johnson"
-  },
-  { 
-    id: "CR-3856", 
-    type: "Assault", 
-    date: "2025-03-10", 
-    location: "Northside", 
-    status: "Under Investigation",
-    description: "Physical altercation outside Nightclub",
-    assignedTo: "Detective Smith"
-  },
-  { 
-    id: "CR-2105", 
-    type: "Fraud", 
-    date: "2025-02-28", 
-    location: "Westend", 
-    status: "Closed",
-    description: "Credit card fraud at local restaurant",
-    assignedTo: "Officer Davis"
-  },
-  { 
-    id: "CR-1290", 
-    type: "Vandalism", 
-    date: "2025-02-15", 
-    location: "South District", 
-    status: "Open",
-    description: "Graffiti on public property",
-    assignedTo: "Officer Wilson"
-  },
-  { 
-    id: "CR-4398", 
-    type: "Drug Offense", 
-    date: "2025-01-30", 
-    location: "East Quarter", 
-    status: "Under Investigation",
-    description: "Possession with intent to distribute",
-    assignedTo: "Detective Martinez"
-  },
-];
+// Define the record type based on database structure
+type CrimeRecord = {
+  caseid: number;
+  type: string;
+  date: string;
+  location: string;
+  status: string;
+  assignedto: string;
+  actions: string;
+  description?: string; // Optional field for UI purposes
+};
+
+// Type for new record form state
+type NewRecordForm = Omit<CrimeRecord, 'caseid'>;
 
 const Records = () => {
-  const [records, setRecords] = useState(initialRecords);
+  const queryClient = useQueryClient();
+  
+  // State management
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [currentRecord, setCurrentRecord] = useState<typeof initialRecords[0] | null>(null);
+  const [currentRecord, setCurrentRecord] = useState<CrimeRecord | null>(null);
   const [filterValue, setFilterValue] = useState("");
 
   // New record form state
-  const [newRecord, setNewRecord] = useState({
+  const [newRecord, setNewRecord] = useState<NewRecordForm>({
     type: "",
     date: "",
     location: "",
     status: "Open",
-    description: "",
-    assignedTo: ""
+    assignedto: "",
+    actions: "",
+    description: ""
   });
 
+  // Fetch records from Supabase
+  const { data: records = [], isLoading, error } = useQuery({
+    queryKey: ['crimeRecords'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('crimes')
+        .select('*')
+        .order('caseid', { ascending: false });
+      
+      if (error) throw error;
+      return data as CrimeRecord[];
+    }
+  });
+
+  // Set up realtime subscription
+  useEffect(() => {
+    const channel = supabase
+      .channel('crime-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'crimes'
+        },
+        (payload) => {
+          // Refresh the data when changes occur
+          queryClient.invalidateQueries({ queryKey: ['crimeRecords'] });
+          
+          // Show appropriate toast notification based on the event
+          if (payload.eventType === 'INSERT') {
+            toast.success('New crime record added');
+          } else if (payload.eventType === 'UPDATE') {
+            toast.success('Crime record updated');
+          } else if (payload.eventType === 'DELETE') {
+            toast.success('Crime record deleted');
+          }
+        }
+      )
+      .subscribe();
+
+    // Cleanup subscription
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
+
+  // Add record mutation
+  const addRecordMutation = useMutation({
+    mutationFn: async (record: NewRecordForm) => {
+      // Get the next ID for the new record (normally this would be handled by auto-increment,
+      // but we're working with the current table structure)
+      const { data: maxIdResult } = await supabase
+        .from('crimes')
+        .select('caseid')
+        .order('caseid', { ascending: false })
+        .limit(1);
+      
+      const nextId = maxIdResult && maxIdResult.length > 0 ? maxIdResult[0].caseid + 1 : 1;
+      
+      const { data, error } = await supabase
+        .from('crimes')
+        .insert([{ 
+          caseid: nextId,
+          ...record 
+        }]);
+        
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      // Reset form and close dialog
+      setNewRecord({
+        type: "",
+        date: "",
+        location: "",
+        status: "Open",
+        assignedto: "",
+        actions: "",
+        description: ""
+      });
+      setIsAddDialogOpen(false);
+      toast.success("Crime record added successfully");
+    },
+    onError: (error) => {
+      toast.error(`Error adding record: ${error.message}`);
+    }
+  });
+
+  // Update record mutation
+  const updateRecordMutation = useMutation({
+    mutationFn: async (record: CrimeRecord) => {
+      const { data, error } = await supabase
+        .from('crimes')
+        .update({
+          type: record.type,
+          date: record.date,
+          location: record.location,
+          status: record.status,
+          assignedto: record.assignedto,
+          actions: record.actions
+        })
+        .eq('caseid', record.caseid);
+        
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      setIsEditDialogOpen(false);
+      toast.success("Crime record updated successfully");
+    },
+    onError: (error) => {
+      toast.error(`Error updating record: ${error.message}`);
+    }
+  });
+
+  // Delete record mutation
+  const deleteRecordMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase
+        .from('crimes')
+        .delete()
+        .eq('caseid', id);
+        
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Crime record deleted successfully");
+    },
+    onError: (error) => {
+      toast.error(`Error deleting record: ${error.message}`);
+    }
+  });
+
+  // Handle form submissions
   const handleAddRecord = () => {
-    const id = `CR-${Math.floor(1000 + Math.random() * 9000)}`;
-    setRecords([{ id, ...newRecord }, ...records]);
-    setIsAddDialogOpen(false);
-    setNewRecord({
-      type: "",
-      date: "",
-      location: "",
-      status: "Open",
-      description: "",
-      assignedTo: ""
-    });
-    toast.success("Crime record added successfully");
+    addRecordMutation.mutate(newRecord);
   };
 
   const handleUpdateRecord = () => {
     if (!currentRecord) return;
-    
-    setRecords(records.map(record => 
-      record.id === currentRecord.id ? currentRecord : record
-    ));
-    setIsEditDialogOpen(false);
-    toast.success("Crime record updated successfully");
+    updateRecordMutation.mutate(currentRecord);
   };
 
-  const handleDeleteRecord = (id: string) => {
-    setRecords(records.filter(record => record.id !== id));
-    toast.success("Crime record deleted successfully");
+  const handleDeleteRecord = (id: number) => {
+    if (window.confirm("Are you sure you want to delete this record?")) {
+      deleteRecordMutation.mutate(id);
+    }
   };
 
+  // Filter records based on search term
   const filteredRecords = filterValue 
     ? records.filter(record => 
-        record.id.toLowerCase().includes(filterValue.toLowerCase()) ||
+        String(record.caseid).includes(filterValue) ||
         record.type.toLowerCase().includes(filterValue.toLowerCase()) ||
         record.location.toLowerCase().includes(filterValue.toLowerCase()) ||
         record.status.toLowerCase().includes(filterValue.toLowerCase()) ||
-        record.assignedTo.toLowerCase().includes(filterValue.toLowerCase())
+        record.assignedto.toLowerCase().includes(filterValue.toLowerCase())
       )
     : records;
+
+  // Show loading or error state
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-crime-orange border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="mt-3 text-crime-light">Loading crime records...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center text-destructive">
+          <p>Error loading crime records: {(error as Error).message}</p>
+          <Button 
+            onClick={() => queryClient.invalidateQueries({ queryKey: ['crimeRecords'] })}
+            className="mt-3"
+          >
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -166,10 +286,10 @@ const Records = () => {
               <TableBody>
                 {filteredRecords.length > 0 ? (
                   filteredRecords.map((record) => (
-                    <TableRow key={record.id} className="hover:bg-muted/50">
-                      <TableCell className="font-medium text-crime-orange">{record.id}</TableCell>
+                    <TableRow key={record.caseid} className="hover:bg-muted/50">
+                      <TableCell className="font-medium text-crime-orange">CR-{record.caseid}</TableCell>
                       <TableCell>{record.type}</TableCell>
-                      <TableCell>{record.date}</TableCell>
+                      <TableCell>{new Date(record.date).toLocaleDateString()}</TableCell>
                       <TableCell>{record.location}</TableCell>
                       <TableCell>
                         <span className={`px-2 py-1 rounded-full text-xs ${
@@ -182,7 +302,7 @@ const Records = () => {
                           {record.status}
                         </span>
                       </TableCell>
-                      <TableCell>{record.assignedTo}</TableCell>
+                      <TableCell>{record.assignedto}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button 
@@ -210,7 +330,7 @@ const Records = () => {
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            onClick={() => handleDeleteRecord(record.id)}
+                            onClick={() => handleDeleteRecord(record.caseid)}
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -293,8 +413,17 @@ const Records = () => {
               <Label htmlFor="assignedTo">Assigned To</Label>
               <Input 
                 id="assignedTo" 
-                value={newRecord.assignedTo}
-                onChange={(e) => setNewRecord({...newRecord, assignedTo: e.target.value})}
+                value={newRecord.assignedto}
+                onChange={(e) => setNewRecord({...newRecord, assignedto: e.target.value})}
+                className="bg-secondary border-muted"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="actions">Actions</Label>
+              <Input 
+                id="actions" 
+                value={newRecord.actions}
+                onChange={(e) => setNewRecord({...newRecord, actions: e.target.value})}
                 className="bg-secondary border-muted"
               />
             </div>
@@ -302,7 +431,7 @@ const Records = () => {
               <Label htmlFor="description">Description</Label>
               <Textarea 
                 id="description" 
-                value={newRecord.description}
+                value={newRecord.description || ''}
                 onChange={(e) => setNewRecord({...newRecord, description: e.target.value})}
                 className="h-20 bg-secondary border-muted"
               />
@@ -319,7 +448,7 @@ const Records = () => {
             <Button 
               onClick={handleAddRecord}
               className="bg-crime-orange hover:bg-crime-orange-dark text-white"
-              disabled={!newRecord.type || !newRecord.date || !newRecord.location}
+              disabled={!newRecord.type || !newRecord.date || !newRecord.location || !newRecord.assignedto}
             >
               Add Record
             </Button>
@@ -333,7 +462,7 @@ const Records = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-crime-orange" />
-              Record Details: {currentRecord?.id}
+              Record Details: CR-{currentRecord?.caseid}
             </DialogTitle>
             <DialogDescription>
               Viewing details for the selected crime record
@@ -348,7 +477,7 @@ const Records = () => {
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Date</div>
-                  <div className="text-crime-light">{currentRecord.date}</div>
+                  <div className="text-crime-light">{new Date(currentRecord.date).toLocaleDateString()}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Location</div>
@@ -370,15 +499,21 @@ const Records = () => {
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Assigned To</div>
-                  <div className="text-crime-light">{currentRecord.assignedTo}</div>
+                  <div className="text-crime-light">{currentRecord.assignedto}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground">Actions</div>
+                  <div className="text-crime-light">{currentRecord.actions}</div>
                 </div>
               </div>
-              <div>
-                <div className="text-sm text-muted-foreground">Description</div>
-                <div className="text-crime-light mt-1 p-3 bg-muted rounded-md">
-                  {currentRecord.description}
+              {currentRecord.description && (
+                <div>
+                  <div className="text-sm text-muted-foreground">Description</div>
+                  <div className="text-crime-light mt-1 p-3 bg-muted rounded-md">
+                    {currentRecord.description}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
           <DialogFooter>
@@ -398,7 +533,7 @@ const Records = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Edit className="h-5 w-5 text-crime-orange" />
-              Edit Record: {currentRecord?.id}
+              Edit Record: CR-{currentRecord?.caseid}
             </DialogTitle>
             <DialogDescription>
               Update the details for this crime record
@@ -454,8 +589,17 @@ const Records = () => {
                 <Label htmlFor="edit-assignedTo">Assigned To</Label>
                 <Input 
                   id="edit-assignedTo" 
-                  value={currentRecord.assignedTo}
-                  onChange={(e) => setCurrentRecord({...currentRecord, assignedTo: e.target.value})}
+                  value={currentRecord.assignedto}
+                  onChange={(e) => setCurrentRecord({...currentRecord, assignedto: e.target.value})}
+                  className="bg-secondary border-muted"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-actions">Actions</Label>
+                <Input 
+                  id="edit-actions" 
+                  value={currentRecord.actions}
+                  onChange={(e) => setCurrentRecord({...currentRecord, actions: e.target.value})}
                   className="bg-secondary border-muted"
                 />
               </div>
@@ -463,7 +607,7 @@ const Records = () => {
                 <Label htmlFor="edit-description">Description</Label>
                 <Textarea 
                   id="edit-description" 
-                  value={currentRecord.description}
+                  value={currentRecord.description || ''}
                   onChange={(e) => setCurrentRecord({...currentRecord, description: e.target.value})}
                   className="h-20 bg-secondary border-muted"
                 />
