@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Edit, Trash2, Eye, BarChart, Calendar, Clock } from "lucide-react";
+import { Plus, Edit, Eye, BarChart, Calendar, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,45 +22,22 @@ const Investigations = () => {
 
   // New note form state
   const [newNote, setNewNote] = useState({
-    case_id: "",
-    note_text: "",
-    is_confidential: false
+    casenumber: "",
+    notes: ""
   });
 
-  // Fetch cases with their notes from Supabase
-  const { data: cases = [], isLoading, refetch } = useQuery({
-    queryKey: ['cases'],
+  // Fetch investigations from Supabase
+  const { data: investigations = [], isLoading, refetch } = useQuery({
+    queryKey: ['investigations'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('cases')
-        .select(`
-          *,
-          case_notes(*)
-        `)
-        .order('created_at', { ascending: false });
+        .from('investigations')
+        .select('*')
+        .order('startdate', { ascending: false });
       
       if (error) {
-        console.error("Error fetching cases:", error);
+        console.error("Error fetching investigations:", error);
         toast.error("Failed to load investigation cases");
-        throw error;
-      }
-      
-      return data || [];
-    }
-  });
-
-  // Fetch users for the dropdown
-  const { data: users = [] } = useQuery({
-    queryKey: ['users'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('users')
-        .select('user_id, full_name')
-        .order('full_name');
-      
-      if (error) {
-        console.error("Error fetching users:", error);
-        toast.error("Failed to load users");
         throw error;
       }
       
@@ -71,21 +48,19 @@ const Investigations = () => {
   const handleAddNote = async () => {
     try {
       const { data, error } = await supabase
-        .from('case_notes')
-        .insert([{
-          case_id: parseInt(newNote.case_id),
-          user_id: 1, // Using a default user ID for now
-          note_text: newNote.note_text,
-          is_confidential: newNote.is_confidential
-        }]);
+        .from('investigations')
+        .update({ 
+          notes: newNote.notes 
+        })
+        .eq('casenumber', parseInt(newNote.casenumber))
+        .select();
 
       if (error) throw error;
       
       setIsAddNoteDialogOpen(false);
       setNewNote({
-        case_id: "",
-        note_text: "",
-        is_confidential: false
+        casenumber: "",
+        notes: ""
       });
       
       refetch();
@@ -101,13 +76,12 @@ const Investigations = () => {
     
     try {
       const { error } = await supabase
-        .from('cases')
+        .from('investigations')
         .update({
           status: currentCase.status,
-          priority: currentCase.priority,
-          lead_investigator_id: currentCase.lead_investigator_id ? parseInt(currentCase.lead_investigator_id) : null
+          priority: currentCase.priority
         })
-        .eq('case_id', currentCase.case_id);
+        .eq('casenumber', currentCase.casenumber);
 
       if (error) throw error;
       
@@ -120,14 +94,14 @@ const Investigations = () => {
     }
   };
 
-  const filteredCases = filterValue 
-    ? cases.filter((case_item: any) => 
-        case_item.case_title?.toLowerCase().includes(filterValue.toLowerCase()) ||
-        case_item.case_number?.toLowerCase().includes(filterValue.toLowerCase()) ||
+  const filteredInvestigations = filterValue 
+    ? investigations.filter((case_item: any) => 
+        case_item.title?.toLowerCase().includes(filterValue.toLowerCase()) ||
+        case_item.casenumber?.toString().includes(filterValue.toLowerCase()) ||
         case_item.status?.toLowerCase().includes(filterValue.toLowerCase()) ||
         case_item.priority?.toLowerCase().includes(filterValue.toLowerCase())
       )
-    : cases;
+    : investigations;
 
   if (isLoading) {
     return (
@@ -149,7 +123,7 @@ const Investigations = () => {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <CardTitle className="text-crime-light">Active Investigations</CardTitle>
-              <CardDescription>Showing {filteredCases.length} investigation cases</CardDescription>
+              <CardDescription>Showing {filteredInvestigations.length} investigation cases</CardDescription>
             </div>
             <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
               <Input 
@@ -178,16 +152,15 @@ const Investigations = () => {
                   <TableHead>Status</TableHead>
                   <TableHead>Priority</TableHead>
                   <TableHead>Start Date</TableHead>
-                  <TableHead>Notes</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredCases.length > 0 ? (
-                  filteredCases.map((case_item: any) => (
-                    <TableRow key={case_item.case_id} className="hover:bg-muted/50">
-                      <TableCell className="font-medium text-crime-orange">{case_item.case_number}</TableCell>
-                      <TableCell>{case_item.case_title}</TableCell>
+                {filteredInvestigations.length > 0 ? (
+                  filteredInvestigations.map((case_item: any) => (
+                    <TableRow key={case_item.casenumber} className="hover:bg-muted/50">
+                      <TableCell className="font-medium text-crime-orange">{case_item.casenumber}</TableCell>
+                      <TableCell>{case_item.title}</TableCell>
                       <TableCell>
                         <span className={`px-2 py-1 rounded-full text-xs ${
                           case_item.status === "open" 
@@ -198,7 +171,7 @@ const Investigations = () => {
                             ? "bg-gray-500/20 text-gray-500"
                             : "bg-yellow-500/20 text-yellow-500"
                         }`}>
-                          {case_item.status.charAt(0).toUpperCase() + case_item.status.slice(1)}
+                          {case_item.status?.charAt(0).toUpperCase() + case_item.status?.slice(1) || "Unknown"}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -209,15 +182,10 @@ const Investigations = () => {
                             ? "bg-yellow-500/20 text-yellow-500"
                             : "bg-blue-500/20 text-blue-500"
                         }`}>
-                          {case_item.priority.charAt(0).toUpperCase() + case_item.priority.slice(1)}
+                          {case_item.priority?.charAt(0).toUpperCase() + case_item.priority?.slice(1) || "Low"}
                         </span>
                       </TableCell>
-                      <TableCell>{new Date(case_item.start_date).toLocaleDateString()}</TableCell>
-                      <TableCell>
-                        <span className="bg-muted px-2 py-1 rounded-md text-xs">
-                          {case_item.case_notes?.length || 0} notes
-                        </span>
-                      </TableCell>
+                      <TableCell>{case_item.startdate ? new Date(case_item.startdate).toLocaleDateString() : "N/A"}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button 
@@ -248,7 +216,7 @@ const Investigations = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       No investigation cases found.
                     </TableCell>
                   </TableRow>
@@ -273,42 +241,32 @@ const Investigations = () => {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="case_id">Select Case</Label>
+              <Label htmlFor="casenumber">Select Case</Label>
               <Select 
-                value={newNote.case_id}
-                onValueChange={(value) => setNewNote({...newNote, case_id: value})}
+                value={newNote.casenumber}
+                onValueChange={(value) => setNewNote({...newNote, casenumber: value})}
               >
-                <SelectTrigger id="case_id" className="bg-secondary border-muted">
+                <SelectTrigger id="casenumber" className="bg-secondary border-muted">
                   <SelectValue placeholder="Select case" />
                 </SelectTrigger>
                 <SelectContent>
-                  {cases.map((case_item: any) => (
-                    <SelectItem key={case_item.case_id} value={case_item.case_id.toString()}>
-                      {case_item.case_number} - {case_item.case_title}
+                  {investigations.map((case_item: any) => (
+                    <SelectItem key={case_item.casenumber} value={case_item.casenumber.toString()}>
+                      {case_item.casenumber} - {case_item.title}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="note_text">Note Text</Label>
+              <Label htmlFor="notes">Note Text</Label>
               <Textarea 
-                id="note_text" 
-                value={newNote.note_text}
-                onChange={(e) => setNewNote({...newNote, note_text: e.target.value})}
+                id="notes" 
+                value={newNote.notes}
+                onChange={(e) => setNewNote({...newNote, notes: e.target.value})}
                 className="h-32 bg-secondary border-muted"
                 placeholder="Enter investigation update or note..."
               />
-            </div>
-            <div className="flex items-center space-x-2">
-              <input
-                type="checkbox"
-                id="is_confidential"
-                checked={newNote.is_confidential}
-                onChange={(e) => setNewNote({...newNote, is_confidential: e.target.checked})}
-                className="rounded border-muted h-4 w-4"
-              />
-              <Label htmlFor="is_confidential">Mark as confidential</Label>
             </div>
           </div>
           <DialogFooter>
@@ -322,7 +280,7 @@ const Investigations = () => {
             <Button 
               onClick={handleAddNote}
               className="bg-crime-orange hover:bg-crime-orange-dark text-white"
-              disabled={!newNote.case_id || !newNote.note_text}
+              disabled={!newNote.casenumber || !newNote.notes}
             >
               Add Note
             </Button>
@@ -336,10 +294,10 @@ const Investigations = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <BarChart className="h-5 w-5 text-crime-orange" />
-              Investigation Details: {currentCase?.case_number}
+              Investigation Details: {currentCase?.casenumber}
             </DialogTitle>
             <DialogDescription>
-              Viewing details and notes for the selected investigation
+              Viewing details for the selected investigation
             </DialogDescription>
           </DialogHeader>
           {currentCase && (
@@ -347,7 +305,7 @@ const Investigations = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <div className="text-sm text-muted-foreground">Case Title</div>
-                  <div className="text-crime-light font-medium">{currentCase.case_title}</div>
+                  <div className="text-crime-light font-medium">{currentCase.title}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Status</div>
@@ -361,7 +319,7 @@ const Investigations = () => {
                         ? "bg-gray-500/20 text-gray-500"
                         : "bg-yellow-500/20 text-yellow-500"
                     }`}>
-                      {currentCase.status.charAt(0).toUpperCase() + currentCase.status.slice(1)}
+                      {currentCase.status?.charAt(0).toUpperCase() + currentCase.status?.slice(1) || "Unknown"}
                     </span>
                   </div>
                 </div>
@@ -375,7 +333,7 @@ const Investigations = () => {
                         ? "bg-yellow-500/20 text-yellow-500"
                         : "bg-blue-500/20 text-blue-500"
                     }`}>
-                      {currentCase.priority.charAt(0).toUpperCase() + currentCase.priority.slice(1)}
+                      {currentCase.priority?.charAt(0).toUpperCase() + currentCase.priority?.slice(1) || "Low"}
                     </span>
                   </div>
                 </div>
@@ -383,76 +341,25 @@ const Investigations = () => {
                   <div className="text-sm text-muted-foreground">Start Date</div>
                   <div className="flex items-center gap-1 text-crime-light">
                     <Calendar className="h-3 w-3" />
-                    {new Date(currentCase.start_date).toLocaleDateString()}
+                    {currentCase.startdate ? new Date(currentCase.startdate).toLocaleDateString() : "N/A"}
                   </div>
                 </div>
                 <div>
-                  <div className="text-sm text-muted-foreground">End Date</div>
+                  <div className="text-sm text-muted-foreground">Actions</div>
                   <div className="text-crime-light">
-                    {currentCase.end_date ? (
-                      <div className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" />
-                        {new Date(currentCase.end_date).toLocaleDateString()}
-                      </div>
-                    ) : (
-                      "Ongoing"
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-sm text-muted-foreground">Created At</div>
-                  <div className="flex items-center gap-1 text-crime-light">
-                    <Clock className="h-3 w-3" />
-                    {new Date(currentCase.created_at).toLocaleDateString()}
+                    {currentCase.actions || "No actions recorded"}
                   </div>
                 </div>
               </div>
 
-              {currentCase.description && (
+              {currentCase.notes && (
                 <div>
-                  <div className="text-sm text-muted-foreground">Description</div>
+                  <div className="text-sm text-muted-foreground">Notes</div>
                   <div className="text-crime-light mt-1 p-3 bg-muted rounded-md">
-                    {currentCase.description}
+                    {currentCase.notes}
                   </div>
                 </div>
               )}
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium">Investigation Notes</h3>
-                  <span className="text-xs text-muted-foreground">
-                    {currentCase.case_notes?.length || 0} notes
-                  </span>
-                </div>
-                
-                {currentCase.case_notes && currentCase.case_notes.length > 0 ? (
-                  <div className="space-y-3">
-                    {currentCase.case_notes.sort((a: any, b: any) => 
-                      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-                    ).map((note: any) => (
-                      <div key={note.note_id} className="p-3 rounded-md border border-muted">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="text-xs text-muted-foreground">
-                            {note.is_confidential && (
-                              <span className="bg-red-500/20 text-red-500 px-2 py-0.5 rounded-full mr-2">
-                                Confidential
-                              </span>
-                            )}
-                            <span>
-                              {new Date(note.created_at).toLocaleString()}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-sm text-crime-light">{note.note_text}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-4 text-sm text-muted-foreground">
-                    No notes added to this case yet.
-                  </div>
-                )}
-              </div>
             </div>
           )}
           <DialogFooter>
@@ -472,7 +379,7 @@ const Investigations = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Edit className="h-5 w-5 text-crime-orange" />
-              Update Investigation: {currentCase?.case_number}
+              Update Investigation: {currentCase?.casenumber}
             </DialogTitle>
             <DialogDescription>
               Update the status and details of this investigation
@@ -483,7 +390,7 @@ const Investigations = () => {
               <div className="space-y-2">
                 <Label htmlFor="edit-status">Status</Label>
                 <Select 
-                  value={currentCase.status}
+                  value={currentCase.status || ""}
                   onValueChange={(value) => setCurrentCase({...currentCase, status: value})}
                 >
                   <SelectTrigger id="edit-status" className="bg-secondary border-muted">
@@ -500,7 +407,7 @@ const Investigations = () => {
               <div className="space-y-2">
                 <Label htmlFor="edit-priority">Priority</Label>
                 <Select 
-                  value={currentCase.priority}
+                  value={currentCase.priority || ""}
                   onValueChange={(value) => setCurrentCase({...currentCase, priority: value})}
                 >
                   <SelectTrigger id="edit-priority" className="bg-secondary border-muted">
@@ -510,24 +417,6 @@ const Investigations = () => {
                     <SelectItem value="high">High</SelectItem>
                     <SelectItem value="medium">Medium</SelectItem>
                     <SelectItem value="low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-lead_investigator">Lead Investigator</Label>
-                <Select 
-                  value={currentCase.lead_investigator_id?.toString() || ""}
-                  onValueChange={(value) => setCurrentCase({...currentCase, lead_investigator_id: value})}
-                >
-                  <SelectTrigger id="edit-lead_investigator" className="bg-secondary border-muted">
-                    <SelectValue placeholder="Select lead investigator" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {users.map((user: any) => (
-                      <SelectItem key={user.user_id} value={user.user_id.toString()}>
-                        {user.full_name}
-                      </SelectItem>
-                    ))}
                   </SelectContent>
                 </Select>
               </div>
