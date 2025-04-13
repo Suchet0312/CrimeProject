@@ -13,24 +13,42 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+// Type for criminal record
+type Criminal = {
+  id: number;
+  name: string;
+  gender: string;
+  dob: string;
+  nationality: string;
+  alias: string;
+  actions: string;
+};
+
+// New criminal form state type
+type NewCriminalForm = {
+  name: string;
+  gender: string;
+  dob: string;
+  nationality: string;
+  alias: string;
+  actions: string;
+};
+
 const Criminals = () => {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [currentCriminal, setCurrentCriminal] = useState<any | null>(null);
+  const [currentCriminal, setCurrentCriminal] = useState<Criminal | null>(null);
   const [filterValue, setFilterValue] = useState("");
 
   // New criminal form state
-  const [newCriminal, setNewCriminal] = useState({
-    first_name: "",
-    last_name: "",
-    date_of_birth: "",
+  const [newCriminal, setNewCriminal] = useState<NewCriminalForm>({
+    name: "",
     gender: "",
+    dob: "",
     nationality: "",
     alias: "",
-    height: "",
-    weight: "",
-    identifying_marks: ""
+    actions: ""
   });
 
   // Fetch criminals from Supabase
@@ -40,7 +58,7 @@ const Criminals = () => {
       const { data, error } = await supabase
         .from('criminals')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('id');
       
       if (error) {
         console.error("Error fetching criminals:", error);
@@ -54,34 +72,39 @@ const Criminals = () => {
 
   const handleAddCriminal = async () => {
     try {
-      const { data, error } = await supabase
+      // Get the max ID to determine the next ID
+      const { data: maxIdData, error: maxIdError } = await supabase
         .from('criminals')
-        .insert([{
-          first_name: newCriminal.first_name,
-          last_name: newCriminal.last_name,
-          date_of_birth: newCriminal.date_of_birth || null,
+        .select('id')
+        .order('id', { ascending: false })
+        .limit(1);
+      
+      if (maxIdError) throw maxIdError;
+      
+      const nextId = maxIdData && maxIdData.length > 0 ? maxIdData[0].id + 1 : 1;
+      
+      const { error } = await supabase
+        .from('criminals')
+        .insert({
+          id: nextId,
+          name: newCriminal.name,
           gender: newCriminal.gender,
+          dob: newCriminal.dob || null,
           nationality: newCriminal.nationality || null,
           alias: newCriminal.alias || null,
-          height: newCriminal.height ? parseFloat(newCriminal.height) : null,
-          weight: newCriminal.weight ? parseFloat(newCriminal.weight) : null,
-          identifying_marks: newCriminal.identifying_marks || null,
-        }])
-        .select();
+          actions: newCriminal.actions || null
+        });
 
       if (error) throw error;
       
       setIsAddDialogOpen(false);
       setNewCriminal({
-        first_name: "",
-        last_name: "",
-        date_of_birth: "",
+        name: "",
         gender: "",
+        dob: "",
         nationality: "",
         alias: "",
-        height: "",
-        weight: "",
-        identifying_marks: ""
+        actions: ""
       });
       
       refetch();
@@ -99,17 +122,14 @@ const Criminals = () => {
       const { error } = await supabase
         .from('criminals')
         .update({
-          first_name: currentCriminal.first_name,
-          last_name: currentCriminal.last_name,
-          date_of_birth: currentCriminal.date_of_birth,
+          name: currentCriminal.name,
           gender: currentCriminal.gender,
+          dob: currentCriminal.dob,
           nationality: currentCriminal.nationality,
           alias: currentCriminal.alias,
-          height: currentCriminal.height ? parseFloat(currentCriminal.height) : null,
-          weight: currentCriminal.weight ? parseFloat(currentCriminal.weight) : null,
-          identifying_marks: currentCriminal.identifying_marks
+          actions: currentCriminal.actions
         })
-        .eq('criminal_id', currentCriminal.criminal_id);
+        .eq('id', currentCriminal.id);
 
       if (error) throw error;
       
@@ -127,7 +147,7 @@ const Criminals = () => {
       const { error } = await supabase
         .from('criminals')
         .delete()
-        .eq('criminal_id', id);
+        .eq('id', id);
 
       if (error) throw error;
       
@@ -140,11 +160,11 @@ const Criminals = () => {
   };
 
   const filteredCriminals = filterValue 
-    ? criminals.filter((criminal: any) => 
-        criminal.first_name?.toLowerCase().includes(filterValue.toLowerCase()) ||
-        criminal.last_name?.toLowerCase().includes(filterValue.toLowerCase()) ||
+    ? criminals.filter((criminal: Criminal) => 
+        criminal.name?.toLowerCase().includes(filterValue.toLowerCase()) ||
         criminal.alias?.toLowerCase().includes(filterValue.toLowerCase()) ||
-        criminal.nationality?.toLowerCase().includes(filterValue.toLowerCase())
+        criminal.nationality?.toLowerCase().includes(filterValue.toLowerCase()) ||
+        criminal.gender?.toLowerCase().includes(filterValue.toLowerCase())
       )
     : criminals;
 
@@ -198,19 +218,21 @@ const Criminals = () => {
                   <TableHead>DOB</TableHead>
                   <TableHead>Nationality</TableHead>
                   <TableHead>Alias</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredCriminals.length > 0 ? (
-                  filteredCriminals.map((criminal: any) => (
-                    <TableRow key={criminal.criminal_id} className="hover:bg-muted/50">
-                      <TableCell className="font-medium text-crime-orange">{criminal.criminal_id}</TableCell>
-                      <TableCell>{`${criminal.first_name} ${criminal.last_name}`}</TableCell>
+                  filteredCriminals.map((criminal: Criminal) => (
+                    <TableRow key={criminal.id} className="hover:bg-muted/50">
+                      <TableCell className="font-medium text-crime-orange">{criminal.id}</TableCell>
+                      <TableCell>{criminal.name}</TableCell>
                       <TableCell>{criminal.gender}</TableCell>
-                      <TableCell>{criminal.date_of_birth}</TableCell>
+                      <TableCell>{criminal.dob}</TableCell>
                       <TableCell>{criminal.nationality || "-"}</TableCell>
                       <TableCell>{criminal.alias || "-"}</TableCell>
+                      <TableCell>{criminal.actions || "-"}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button 
@@ -238,7 +260,7 @@ const Criminals = () => {
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            onClick={() => handleDeleteCriminal(criminal.criminal_id)}
+                            onClick={() => handleDeleteCriminal(criminal.id)}
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -249,7 +271,7 @@ const Criminals = () => {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
+                    <TableCell colSpan={8} className="h-24 text-center">
                       No criminal records found.
                     </TableCell>
                   </TableRow>
@@ -273,32 +295,14 @@ const Criminals = () => {
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="first_name">First Name</Label>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="name">Full Name</Label>
               <Input 
-                id="first_name" 
-                value={newCriminal.first_name}
-                onChange={(e) => setNewCriminal({...newCriminal, first_name: e.target.value})}
+                id="name" 
+                value={newCriminal.name}
+                onChange={(e) => setNewCriminal({...newCriminal, name: e.target.value})}
                 className="bg-secondary border-muted"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="last_name">Last Name</Label>
-              <Input 
-                id="last_name" 
-                value={newCriminal.last_name}
-                onChange={(e) => setNewCriminal({...newCriminal, last_name: e.target.value})}
-                className="bg-secondary border-muted"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="date_of_birth">Date of Birth</Label>
-              <Input 
-                id="date_of_birth" 
-                type="date"
-                value={newCriminal.date_of_birth}
-                onChange={(e) => setNewCriminal({...newCriminal, date_of_birth: e.target.value})}
-                className="bg-secondary border-muted"
+                placeholder="Enter full name"
               />
             </div>
             <div className="space-y-2">
@@ -318,12 +322,23 @@ const Criminals = () => {
               </Select>
             </div>
             <div className="space-y-2">
+              <Label htmlFor="dob">Date of Birth</Label>
+              <Input 
+                id="dob" 
+                type="date"
+                value={newCriminal.dob}
+                onChange={(e) => setNewCriminal({...newCriminal, dob: e.target.value})}
+                className="bg-secondary border-muted"
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="nationality">Nationality</Label>
               <Input 
                 id="nationality" 
                 value={newCriminal.nationality}
                 onChange={(e) => setNewCriminal({...newCriminal, nationality: e.target.value})}
                 className="bg-secondary border-muted"
+                placeholder="Enter nationality"
               />
             </div>
             <div className="space-y-2">
@@ -333,36 +348,27 @@ const Criminals = () => {
                 value={newCriminal.alias}
                 onChange={(e) => setNewCriminal({...newCriminal, alias: e.target.value})}
                 className="bg-secondary border-muted"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="height">Height (in cm)</Label>
-              <Input 
-                id="height" 
-                type="number"
-                value={newCriminal.height}
-                onChange={(e) => setNewCriminal({...newCriminal, height: e.target.value})}
-                className="bg-secondary border-muted"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="weight">Weight (in kg)</Label>
-              <Input 
-                id="weight" 
-                type="number"
-                value={newCriminal.weight}
-                onChange={(e) => setNewCriminal({...newCriminal, weight: e.target.value})}
-                className="bg-secondary border-muted"
+                placeholder="Known alias (if any)"
               />
             </div>
             <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="identifying_marks">Identifying Marks</Label>
-              <Textarea 
-                id="identifying_marks" 
-                value={newCriminal.identifying_marks}
-                onChange={(e) => setNewCriminal({...newCriminal, identifying_marks: e.target.value})}
-                className="h-20 bg-secondary border-muted"
-              />
+              <Label htmlFor="actions">Status/Actions</Label>
+              <Select
+                value={newCriminal.actions}
+                onValueChange={(value) => setNewCriminal({...newCriminal, actions: value})}
+              >
+                <SelectTrigger id="actions" className="bg-secondary border-muted">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="In Custody">In Custody</SelectItem>
+                  <SelectItem value="On Bail">On Bail</SelectItem>
+                  <SelectItem value="Under Surveillance">Under Surveillance</SelectItem>
+                  <SelectItem value="Released">Released</SelectItem>
+                  <SelectItem value="Deported">Deported</SelectItem>
+                  <SelectItem value="Deceased">Deceased</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <DialogFooter>
@@ -376,7 +382,7 @@ const Criminals = () => {
             <Button 
               onClick={handleAddCriminal}
               className="bg-crime-orange hover:bg-crime-orange-dark text-white"
-              disabled={!newCriminal.first_name || !newCriminal.last_name || !newCriminal.gender}
+              disabled={!newCriminal.name || !newCriminal.gender}
             >
               Add Criminal
             </Button>
@@ -401,7 +407,7 @@ const Criminals = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <div className="text-sm text-muted-foreground">Full Name</div>
-                  <div className="text-crime-light">{`${currentCriminal.first_name} ${currentCriminal.last_name}`}</div>
+                  <div className="text-crime-light">{currentCriminal.name}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Gender</div>
@@ -409,7 +415,7 @@ const Criminals = () => {
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Date of Birth</div>
-                  <div className="text-crime-light">{currentCriminal.date_of_birth || "-"}</div>
+                  <div className="text-crime-light">{currentCriminal.dob || "-"}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Nationality</div>
@@ -420,22 +426,9 @@ const Criminals = () => {
                   <div className="text-crime-light">{currentCriminal.alias || "-"}</div>
                 </div>
                 <div>
-                  <div className="text-sm text-muted-foreground">Physical Attributes</div>
-                  <div className="text-crime-light">
-                    {currentCriminal.height ? `Height: ${currentCriminal.height} cm` : ""}
-                    {currentCriminal.height && currentCriminal.weight ? ", " : ""}
-                    {currentCriminal.weight ? `Weight: ${currentCriminal.weight} kg` : ""}
-                    {!currentCriminal.height && !currentCriminal.weight && "-"}
-                  </div>
+                  <div className="text-sm text-muted-foreground">Status/Actions</div>
+                  <div className="text-crime-light">{currentCriminal.actions || "-"}</div>
                 </div>
-                {currentCriminal.identifying_marks && (
-                  <div className="md:col-span-2">
-                    <div className="text-sm text-muted-foreground">Identifying Marks</div>
-                    <div className="text-crime-light mt-1 p-3 bg-muted rounded-md">
-                      {currentCriminal.identifying_marks}
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -464,31 +457,12 @@ const Criminals = () => {
           </DialogHeader>
           {currentCriminal && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="edit-first_name">First Name</Label>
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="edit-name">Full Name</Label>
                 <Input 
-                  id="edit-first_name" 
-                  value={currentCriminal.first_name}
-                  onChange={(e) => setCurrentCriminal({...currentCriminal, first_name: e.target.value})}
-                  className="bg-secondary border-muted"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-last_name">Last Name</Label>
-                <Input 
-                  id="edit-last_name" 
-                  value={currentCriminal.last_name}
-                  onChange={(e) => setCurrentCriminal({...currentCriminal, last_name: e.target.value})}
-                  className="bg-secondary border-muted"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-date_of_birth">Date of Birth</Label>
-                <Input 
-                  id="edit-date_of_birth" 
-                  type="date"
-                  value={currentCriminal.date_of_birth}
-                  onChange={(e) => setCurrentCriminal({...currentCriminal, date_of_birth: e.target.value})}
+                  id="edit-name" 
+                  value={currentCriminal.name}
+                  onChange={(e) => setCurrentCriminal({...currentCriminal, name: e.target.value})}
                   className="bg-secondary border-muted"
                 />
               </div>
@@ -509,10 +483,20 @@ const Criminals = () => {
                 </Select>
               </div>
               <div className="space-y-2">
+                <Label htmlFor="edit-dob">Date of Birth</Label>
+                <Input 
+                  id="edit-dob" 
+                  type="date"
+                  value={currentCriminal.dob || ''}
+                  onChange={(e) => setCurrentCriminal({...currentCriminal, dob: e.target.value})}
+                  className="bg-secondary border-muted"
+                />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="edit-nationality">Nationality</Label>
                 <Input 
                   id="edit-nationality" 
-                  value={currentCriminal.nationality}
+                  value={currentCriminal.nationality || ''}
                   onChange={(e) => setCurrentCriminal({...currentCriminal, nationality: e.target.value})}
                   className="bg-secondary border-muted"
                 />
@@ -521,39 +505,29 @@ const Criminals = () => {
                 <Label htmlFor="edit-alias">Alias</Label>
                 <Input 
                   id="edit-alias" 
-                  value={currentCriminal.alias}
+                  value={currentCriminal.alias || ''}
                   onChange={(e) => setCurrentCriminal({...currentCriminal, alias: e.target.value})}
                   className="bg-secondary border-muted"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-height">Height (in cm)</Label>
-                <Input 
-                  id="edit-height" 
-                  type="number"
-                  value={currentCriminal.height}
-                  onChange={(e) => setCurrentCriminal({...currentCriminal, height: e.target.value})}
-                  className="bg-secondary border-muted"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="edit-weight">Weight (in kg)</Label>
-                <Input 
-                  id="edit-weight" 
-                  type="number"
-                  value={currentCriminal.weight}
-                  onChange={(e) => setCurrentCriminal({...currentCriminal, weight: e.target.value})}
-                  className="bg-secondary border-muted"
-                />
-              </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="edit-identifying_marks">Identifying Marks</Label>
-                <Textarea 
-                  id="edit-identifying_marks" 
-                  value={currentCriminal.identifying_marks}
-                  onChange={(e) => setCurrentCriminal({...currentCriminal, identifying_marks: e.target.value})}
-                  className="h-20 bg-secondary border-muted"
-                />
+                <Label htmlFor="edit-actions">Status/Actions</Label>
+                <Select
+                  value={currentCriminal.actions || ''}
+                  onValueChange={(value) => setCurrentCriminal({...currentCriminal, actions: value})}
+                >
+                  <SelectTrigger id="edit-actions" className="bg-secondary border-muted">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="In Custody">In Custody</SelectItem>
+                    <SelectItem value="On Bail">On Bail</SelectItem>
+                    <SelectItem value="Under Surveillance">Under Surveillance</SelectItem>
+                    <SelectItem value="Released">Released</SelectItem>
+                    <SelectItem value="Deported">Deported</SelectItem>
+                    <SelectItem value="Deceased">Deceased</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
@@ -568,7 +542,7 @@ const Criminals = () => {
             <Button 
               onClick={handleUpdateCriminal}
               className="bg-crime-orange hover:bg-crime-orange-dark text-white"
-              disabled={!currentCriminal?.first_name || !currentCriminal?.last_name || !currentCriminal?.gender}
+              disabled={!currentCriminal?.name || !currentCriminal?.gender}
             >
               Update Criminal
             </Button>

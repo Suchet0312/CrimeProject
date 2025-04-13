@@ -13,42 +13,52 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+// Type for FIR record
+type FIR = {
+  firnumber: number;
+  reporteddate: string;
+  crimetype: string;
+  status: string;
+  location: string;
+  reportedby: string;
+  actions: string;
+};
+
+// Type for new FIR form state
+type NewFIRForm = {
+  reporteddate: string;
+  crimetype: string;
+  status: string;
+  location: string;
+  reportedby: string;
+  actions: string;
+};
+
 const FIR = () => {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [currentFIR, setCurrentFIR] = useState<any | null>(null);
+  const [currentFIR, setCurrentFIR] = useState<FIR | null>(null);
   const [filterValue, setFilterValue] = useState("");
 
   // New FIR form state
-  const [newFIR, setNewFIR] = useState({
-    case_title: "",
-    description: "",
-    reported_by: "",
-    crime_type_id: "",
-    location_id: "",
-    status: "reported"
+  const [newFIR, setNewFIR] = useState<NewFIRForm>({
+    reporteddate: new Date().toISOString().split('T')[0],
+    crimetype: "",
+    status: "Open",
+    location: "",
+    reportedby: "",
+    actions: ""
   });
 
-  // Fetch FIRs from Supabase (using crime_incidents table)
+  // Fetch FIRs from Supabase
   const { data: firs = [], isLoading, refetch } = useQuery({
     queryKey: ['firs'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('crime_incidents')
-        .select(`
-          incident_id,
-          description,
-          incident_date,
-          reported_at,
-          reported_by,
-          status,
-          crime_type_id,
-          crime_types(crime_name),
-          location_id,
-          locations(address, city, state)
-        `)
-        .order('reported_at', { ascending: false });
+        .from('firs')
+        .select('*')
+        .order('firnumber');
       
       if (error) {
         console.error("Error fetching FIRs:", error);
@@ -60,69 +70,41 @@ const FIR = () => {
     }
   });
 
-  // Fetch crime types for the dropdown
-  const { data: crimeTypes = [] } = useQuery({
-    queryKey: ['crimeTypes'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('crime_types')
-        .select('crime_type_id, crime_name')
-        .order('crime_name');
-      
-      if (error) {
-        console.error("Error fetching crime types:", error);
-        toast.error("Failed to load crime types");
-        throw error;
-      }
-      
-      return data || [];
-    }
-  });
-
-  // Fetch locations for the dropdown
-  const { data: locations = [] } = useQuery({
-    queryKey: ['locations'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('locations')
-        .select('location_id, address, city, state')
-        .order('city');
-      
-      if (error) {
-        console.error("Error fetching locations:", error);
-        toast.error("Failed to load locations");
-        throw error;
-      }
-      
-      return data || [];
-    }
-  });
-
   const handleAddFIR = async () => {
     try {
-      const { data, error } = await supabase
-        .from('crime_incidents')
-        .insert([{
-          description: newFIR.description,
-          incident_date: new Date().toISOString(),
-          reported_by: newFIR.reported_by,
+      // Get the max FIR number to determine the next number
+      const { data: maxFirData, error: maxFirError } = await supabase
+        .from('firs')
+        .select('firnumber')
+        .order('firnumber', { ascending: false })
+        .limit(1);
+      
+      if (maxFirError) throw maxFirError;
+      
+      const nextFirNumber = maxFirData && maxFirData.length > 0 ? maxFirData[0].firnumber + 1 : 1001;
+      
+      const { error } = await supabase
+        .from('firs')
+        .insert({
+          firnumber: nextFirNumber,
+          reporteddate: newFIR.reporteddate,
+          crimetype: newFIR.crimetype,
           status: newFIR.status,
-          crime_type_id: parseInt(newFIR.crime_type_id),
-          location_id: parseInt(newFIR.location_id),
-          case_id: 1 // Assuming default case ID for now
-        }])
-        .select();
+          location: newFIR.location,
+          reportedby: newFIR.reportedby,
+          actions: newFIR.actions
+        });
 
       if (error) throw error;
       
       setIsAddDialogOpen(false);
       setNewFIR({
-        case_title: "",
-        description: "",
-        reported_by: "",
-        crime_type_id: "",
-        location_id: "",
-        status: "reported"
+        reporteddate: new Date().toISOString().split('T')[0],
+        crimetype: "",
+        status: "Open",
+        location: "",
+        reportedby: "",
+        actions: ""
       });
       
       refetch();
@@ -138,15 +120,16 @@ const FIR = () => {
     
     try {
       const { error } = await supabase
-        .from('crime_incidents')
+        .from('firs')
         .update({
-          description: currentFIR.description,
-          reported_by: currentFIR.reported_by,
+          reporteddate: currentFIR.reporteddate,
+          crimetype: currentFIR.crimetype,
           status: currentFIR.status,
-          crime_type_id: parseInt(currentFIR.crime_type_id),
-          location_id: parseInt(currentFIR.location_id)
+          location: currentFIR.location,
+          reportedby: currentFIR.reportedby,
+          actions: currentFIR.actions
         })
-        .eq('incident_id', currentFIR.incident_id);
+        .eq('firnumber', currentFIR.firnumber);
 
       if (error) throw error;
       
@@ -159,12 +142,12 @@ const FIR = () => {
     }
   };
 
-  const handleDeleteFIR = async (id: number) => {
+  const handleDeleteFIR = async (firnumber: number) => {
     try {
       const { error } = await supabase
-        .from('crime_incidents')
+        .from('firs')
         .delete()
-        .eq('incident_id', id);
+        .eq('firnumber', firnumber);
 
       if (error) throw error;
       
@@ -177,12 +160,11 @@ const FIR = () => {
   };
 
   const filteredFIRs = filterValue 
-    ? firs.filter((fir: any) => 
-        fir.description?.toLowerCase().includes(filterValue.toLowerCase()) ||
-        fir.reported_by?.toLowerCase().includes(filterValue.toLowerCase()) ||
+    ? firs.filter((fir: FIR) => 
+        fir.crimetype?.toLowerCase().includes(filterValue.toLowerCase()) ||
+        fir.reportedby?.toLowerCase().includes(filterValue.toLowerCase()) ||
         fir.status?.toLowerCase().includes(filterValue.toLowerCase()) ||
-        fir.crime_types?.crime_name?.toLowerCase().includes(filterValue.toLowerCase()) ||
-        fir.locations?.city?.toLowerCase().includes(filterValue.toLowerCase())
+        fir.location?.toLowerCase().includes(filterValue.toLowerCase())
       )
     : firs;
 
@@ -241,26 +223,26 @@ const FIR = () => {
               </TableHeader>
               <TableBody>
                 {filteredFIRs.length > 0 ? (
-                  filteredFIRs.map((fir: any) => (
-                    <TableRow key={fir.incident_id} className="hover:bg-muted/50">
-                      <TableCell className="font-medium text-crime-orange">FIR-{fir.incident_id}</TableCell>
-                      <TableCell>{new Date(fir.reported_at).toLocaleDateString()}</TableCell>
-                      <TableCell>{fir.crime_types?.crime_name || "-"}</TableCell>
+                  filteredFIRs.map((fir: FIR) => (
+                    <TableRow key={fir.firnumber} className="hover:bg-muted/50">
+                      <TableCell className="font-medium text-crime-orange">FIR-{fir.firnumber}</TableCell>
+                      <TableCell>{fir.reporteddate ? new Date(fir.reporteddate).toLocaleDateString() : "-"}</TableCell>
+                      <TableCell>{fir.crimetype || "-"}</TableCell>
                       <TableCell>
                         <span className={`px-2 py-1 rounded-full text-xs ${
-                          fir.status === "reported" 
+                          fir.status === "Open" 
                             ? "bg-blue-500/20 text-blue-500" 
-                            : fir.status === "investigating"
+                            : fir.status === "Under Investigation"
                             ? "bg-yellow-500/20 text-yellow-500"
-                            : fir.status === "closed"
+                            : fir.status === "Closed"
                             ? "bg-green-500/20 text-green-500"
                             : "bg-gray-500/20 text-gray-500"
                         }`}>
-                          {fir.status.charAt(0).toUpperCase() + fir.status.slice(1)}
+                          {fir.status}
                         </span>
                       </TableCell>
-                      <TableCell>{fir.locations ? `${fir.locations.city}, ${fir.locations.state}` : "-"}</TableCell>
-                      <TableCell>{fir.reported_by || "-"}</TableCell>
+                      <TableCell>{fir.location || "-"}</TableCell>
+                      <TableCell>{fir.reportedby || "-"}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button 
@@ -288,7 +270,7 @@ const FIR = () => {
                           <Button 
                             variant="ghost" 
                             size="icon" 
-                            onClick={() => handleDeleteFIR(fir.incident_id)}
+                            onClick={() => handleDeleteFIR(fir.firnumber)}
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -323,61 +305,48 @@ const FIR = () => {
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="description">Description of Incident</Label>
-              <Textarea 
-                id="description" 
-                value={newFIR.description}
-                onChange={(e) => setNewFIR({...newFIR, description: e.target.value})}
-                className="h-20 bg-secondary border-muted"
-                placeholder="Detailed description of the incident..."
-              />
-            </div>
             <div className="space-y-2">
-              <Label htmlFor="reported_by">Reported By</Label>
+              <Label htmlFor="reporteddate">Reported Date</Label>
               <Input 
-                id="reported_by" 
-                value={newFIR.reported_by}
-                onChange={(e) => setNewFIR({...newFIR, reported_by: e.target.value})}
+                id="reporteddate" 
+                type="date"
+                value={newFIR.reporteddate}
+                onChange={(e) => setNewFIR({...newFIR, reporteddate: e.target.value})}
                 className="bg-secondary border-muted"
-                placeholder="Name of complainant"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="crime_type">Crime Type</Label>
+              <Label htmlFor="crimetype">Crime Type</Label>
               <Select 
-                value={newFIR.crime_type_id}
-                onValueChange={(value) => setNewFIR({...newFIR, crime_type_id: value})}
+                value={newFIR.crimetype}
+                onValueChange={(value) => setNewFIR({...newFIR, crimetype: value})}
               >
-                <SelectTrigger id="crime_type" className="bg-secondary border-muted">
+                <SelectTrigger id="crimetype" className="bg-secondary border-muted">
                   <SelectValue placeholder="Select crime type" />
                 </SelectTrigger>
                 <SelectContent>
-                  {crimeTypes.map((type: any) => (
-                    <SelectItem key={type.crime_type_id} value={type.crime_type_id.toString()}>
-                      {type.crime_name}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="Robbery">Robbery</SelectItem>
+                  <SelectItem value="Theft">Theft</SelectItem>
+                  <SelectItem value="Assault">Assault</SelectItem>
+                  <SelectItem value="Homicide">Homicide</SelectItem>
+                  <SelectItem value="Burglary">Burglary</SelectItem>
+                  <SelectItem value="Kidnapping">Kidnapping</SelectItem>
+                  <SelectItem value="Fraud">Fraud</SelectItem>
+                  <SelectItem value="Cyber Crime">Cyber Crime</SelectItem>
+                  <SelectItem value="Domestic Violence">Domestic Violence</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="location">Location</Label>
-              <Select 
-                value={newFIR.location_id}
-                onValueChange={(value) => setNewFIR({...newFIR, location_id: value})}
-              >
-                <SelectTrigger id="location" className="bg-secondary border-muted">
-                  <SelectValue placeholder="Select location" />
-                </SelectTrigger>
-                <SelectContent>
-                  {locations.map((location: any) => (
-                    <SelectItem key={location.location_id} value={location.location_id.toString()}>
-                      {`${location.address}, ${location.city}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Input 
+                id="location" 
+                value={newFIR.location}
+                onChange={(e) => setNewFIR({...newFIR, location: e.target.value})}
+                className="bg-secondary border-muted"
+                placeholder="Incident location"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
@@ -389,11 +358,31 @@ const FIR = () => {
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="reported">Reported</SelectItem>
-                  <SelectItem value="investigating">Investigating</SelectItem>
-                  <SelectItem value="closed">Closed</SelectItem>
+                  <SelectItem value="Open">Open</SelectItem>
+                  <SelectItem value="Under Investigation">Under Investigation</SelectItem>
+                  <SelectItem value="Closed">Closed</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reportedby">Reported By</Label>
+              <Input 
+                id="reportedby" 
+                value={newFIR.reportedby}
+                onChange={(e) => setNewFIR({...newFIR, reportedby: e.target.value})}
+                className="bg-secondary border-muted"
+                placeholder="Name of complainant"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="actions">Actions Taken</Label>
+              <Input 
+                id="actions" 
+                value={newFIR.actions}
+                onChange={(e) => setNewFIR({...newFIR, actions: e.target.value})}
+                className="bg-secondary border-muted"
+                placeholder="Initial actions taken"
+              />
             </div>
           </div>
           <DialogFooter>
@@ -407,7 +396,7 @@ const FIR = () => {
             <Button 
               onClick={handleAddFIR}
               className="bg-crime-orange hover:bg-crime-orange-dark text-white"
-              disabled={!newFIR.description || !newFIR.crime_type_id || !newFIR.location_id}
+              disabled={!newFIR.crimetype || !newFIR.location || !newFIR.reportedby}
             >
               Register FIR
             </Button>
@@ -421,7 +410,7 @@ const FIR = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-crime-orange" />
-              FIR Details: FIR-{currentFIR?.incident_id}
+              FIR Details: FIR-{currentFIR?.firnumber}
             </DialogTitle>
             <DialogDescription>
               Viewing details for the selected FIR record
@@ -429,52 +418,48 @@ const FIR = () => {
           </DialogHeader>
           {currentFIR && (
             <div className="space-y-4 py-4">
-              <div>
-                <div className="text-sm text-muted-foreground">Incident Description</div>
-                <div className="text-crime-light mt-1 p-3 bg-muted rounded-md">
-                  {currentFIR.description}
-                </div>
-              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <div className="text-sm text-muted-foreground">FIR Number</div>
-                  <div className="text-crime-light">FIR-{currentFIR.incident_id}</div>
+                  <div className="text-crime-light">FIR-{currentFIR.firnumber}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Reported Date</div>
-                  <div className="text-crime-light">{new Date(currentFIR.reported_at).toLocaleDateString()}</div>
+                  <div className="text-crime-light">
+                    {currentFIR.reporteddate ? new Date(currentFIR.reporteddate).toLocaleDateString() : "-"}
+                  </div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Crime Type</div>
-                  <div className="text-crime-light">{currentFIR.crime_types?.crime_name || "-"}</div>
+                  <div className="text-crime-light">{currentFIR.crimetype || "-"}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Status</div>
                   <div>
                     <span className={`px-2 py-1 rounded-full text-xs ${
-                      currentFIR.status === "reported" 
+                      currentFIR.status === "Open" 
                         ? "bg-blue-500/20 text-blue-500" 
-                        : currentFIR.status === "investigating"
+                        : currentFIR.status === "Under Investigation"
                         ? "bg-yellow-500/20 text-yellow-500"
-                        : currentFIR.status === "closed"
+                        : currentFIR.status === "Closed"
                         ? "bg-green-500/20 text-green-500"
                         : "bg-gray-500/20 text-gray-500"
                     }`}>
-                      {currentFIR.status.charAt(0).toUpperCase() + currentFIR.status.slice(1)}
+                      {currentFIR.status}
                     </span>
                   </div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Location</div>
-                  <div className="text-crime-light">
-                    {currentFIR.locations ? 
-                      `${currentFIR.locations.address}, ${currentFIR.locations.city}, ${currentFIR.locations.state}` 
-                      : "-"}
-                  </div>
+                  <div className="text-crime-light">{currentFIR.location || "-"}</div>
                 </div>
                 <div>
                   <div className="text-sm text-muted-foreground">Reported By</div>
-                  <div className="text-crime-light">{currentFIR.reported_by || "-"}</div>
+                  <div className="text-crime-light">{currentFIR.reportedby || "-"}</div>
+                </div>
+                <div className="md:col-span-2">
+                  <div className="text-sm text-muted-foreground">Actions Taken</div>
+                  <div className="text-crime-light">{currentFIR.actions || "-"}</div>
                 </div>
               </div>
             </div>
@@ -496,7 +481,7 @@ const FIR = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Edit className="h-5 w-5 text-crime-orange" />
-              Edit FIR: FIR-{currentFIR?.incident_id}
+              Edit FIR: FIR-{currentFIR?.firnumber}
             </DialogTitle>
             <DialogDescription>
               Update the details for this FIR record
@@ -504,59 +489,47 @@ const FIR = () => {
           </DialogHeader>
           {currentFIR && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4">
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="edit-description">Description of Incident</Label>
-                <Textarea 
-                  id="edit-description" 
-                  value={currentFIR.description}
-                  onChange={(e) => setCurrentFIR({...currentFIR, description: e.target.value})}
-                  className="h-20 bg-secondary border-muted"
-                />
-              </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-reported_by">Reported By</Label>
+                <Label htmlFor="edit-reporteddate">Reported Date</Label>
                 <Input 
-                  id="edit-reported_by" 
-                  value={currentFIR.reported_by}
-                  onChange={(e) => setCurrentFIR({...currentFIR, reported_by: e.target.value})}
+                  id="edit-reporteddate" 
+                  type="date"
+                  value={currentFIR.reporteddate ? currentFIR.reporteddate.split('T')[0] : ''}
+                  onChange={(e) => setCurrentFIR({...currentFIR, reporteddate: e.target.value})}
                   className="bg-secondary border-muted"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-crime_type">Crime Type</Label>
+                <Label htmlFor="edit-crimetype">Crime Type</Label>
                 <Select 
-                  value={currentFIR.crime_type_id.toString()}
-                  onValueChange={(value) => setCurrentFIR({...currentFIR, crime_type_id: value})}
+                  value={currentFIR.crimetype}
+                  onValueChange={(value) => setCurrentFIR({...currentFIR, crimetype: value})}
                 >
-                  <SelectTrigger id="edit-crime_type" className="bg-secondary border-muted">
+                  <SelectTrigger id="edit-crimetype" className="bg-secondary border-muted">
                     <SelectValue placeholder="Select crime type" />
                   </SelectTrigger>
                   <SelectContent>
-                    {crimeTypes.map((type: any) => (
-                      <SelectItem key={type.crime_type_id} value={type.crime_type_id.toString()}>
-                        {type.crime_name}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="Robbery">Robbery</SelectItem>
+                    <SelectItem value="Theft">Theft</SelectItem>
+                    <SelectItem value="Assault">Assault</SelectItem>
+                    <SelectItem value="Homicide">Homicide</SelectItem>
+                    <SelectItem value="Burglary">Burglary</SelectItem>
+                    <SelectItem value="Kidnapping">Kidnapping</SelectItem>
+                    <SelectItem value="Fraud">Fraud</SelectItem>
+                    <SelectItem value="Cyber Crime">Cyber Crime</SelectItem>
+                    <SelectItem value="Domestic Violence">Domestic Violence</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-location">Location</Label>
-                <Select 
-                  value={currentFIR.location_id.toString()}
-                  onValueChange={(value) => setCurrentFIR({...currentFIR, location_id: value})}
-                >
-                  <SelectTrigger id="edit-location" className="bg-secondary border-muted">
-                    <SelectValue placeholder="Select location" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {locations.map((location: any) => (
-                      <SelectItem key={location.location_id} value={location.location_id.toString()}>
-                        {`${location.address}, ${location.city}`}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Input 
+                  id="edit-location" 
+                  value={currentFIR.location || ''}
+                  onChange={(e) => setCurrentFIR({...currentFIR, location: e.target.value})}
+                  className="bg-secondary border-muted"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-status">Status</Label>
@@ -568,11 +541,29 @@ const FIR = () => {
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="reported">Reported</SelectItem>
-                    <SelectItem value="investigating">Investigating</SelectItem>
-                    <SelectItem value="closed">Closed</SelectItem>
+                    <SelectItem value="Open">Open</SelectItem>
+                    <SelectItem value="Under Investigation">Under Investigation</SelectItem>
+                    <SelectItem value="Closed">Closed</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-reportedby">Reported By</Label>
+                <Input 
+                  id="edit-reportedby" 
+                  value={currentFIR.reportedby || ''}
+                  onChange={(e) => setCurrentFIR({...currentFIR, reportedby: e.target.value})}
+                  className="bg-secondary border-muted"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-actions">Actions Taken</Label>
+                <Input 
+                  id="edit-actions" 
+                  value={currentFIR.actions || ''}
+                  onChange={(e) => setCurrentFIR({...currentFIR, actions: e.target.value})}
+                  className="bg-secondary border-muted"
+                />
               </div>
             </div>
           )}
@@ -587,6 +578,7 @@ const FIR = () => {
             <Button 
               onClick={handleUpdateFIR}
               className="bg-crime-orange hover:bg-crime-orange-dark text-white"
+              disabled={!currentFIR?.crimetype || !currentFIR?.location || !currentFIR?.reportedby}
             >
               Update FIR
             </Button>
