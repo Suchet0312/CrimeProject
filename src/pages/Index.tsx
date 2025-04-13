@@ -40,6 +40,9 @@ const Index = () => {
                 Register
               </Button>
             </Link>
+            <div className="text-xs text-center mt-4 text-muted-foreground">
+              <p>Features include Criminal Records, FIR Management, Investigations, and Database Triggers</p>
+            </div>
           </div>
         </div>
       </main>

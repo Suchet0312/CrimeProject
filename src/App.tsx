@@ -15,6 +15,7 @@ import NotFound from "./pages/NotFound";
 import Criminals from "./pages/Criminals";
 import FIR from "./pages/FIR";
 import Investigations from "./pages/Investigations";
+import Triggers from "./pages/Triggers";
 
 const queryClient = new QueryClient();
 
@@ -38,6 +39,7 @@ const App = () => (
               <Route path="/criminals" element={<Criminals />} />
               <Route path="/fir" element={<FIR />} />
               <Route path="/investigations" element={<Investigations />} />
+              <Route path="/triggers" element={<Triggers />} />
               <Route path="/search" element={<Search />} />
               <Route path="/admin" element={<Dashboard />} /> {/* Placeholder */}
             </Route>

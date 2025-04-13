@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,7 +6,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Plus, Edit, Trash2, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -79,11 +77,25 @@ const Criminals = () => {
         .order('id', { ascending: false })
         .limit(1);
       
-      if (maxIdError) throw maxIdError;
+      if (maxIdError) {
+        console.error("Error getting max ID:", maxIdError);
+        throw maxIdError;
+      }
       
       const nextId = maxIdData && maxIdData.length > 0 ? maxIdData[0].id + 1 : 1;
       
-      const { error } = await supabase
+      console.log("Attempting to insert new criminal with ID:", nextId);
+      console.log("Criminal data:", {
+        id: nextId,
+        name: newCriminal.name,
+        gender: newCriminal.gender,
+        dob: newCriminal.dob || null,
+        nationality: newCriminal.nationality || null,
+        alias: newCriminal.alias || null,
+        actions: newCriminal.actions || null
+      });
+      
+      const { data, error } = await supabase
         .from('criminals')
         .insert({
           id: nextId,
@@ -93,9 +105,15 @@ const Criminals = () => {
           nationality: newCriminal.nationality || null,
           alias: newCriminal.alias || null,
           actions: newCriminal.actions || null
-        });
+        })
+        .select();
 
-      if (error) throw error;
+      if (error) {
+        console.error("Error inserting criminal:", error);
+        throw error;
+      }
+      
+      console.log("Criminal added successfully:", data);
       
       setIsAddDialogOpen(false);
       setNewCriminal({
@@ -111,7 +129,7 @@ const Criminals = () => {
       toast.success("Criminal record added successfully");
     } catch (error) {
       console.error("Error adding criminal:", error);
-      toast.error("Failed to add criminal");
+      toast.error("Failed to add criminal: " + (error as any).message);
     }
   };
 

@@ -9,6 +9,33 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          changed_at: string | null
+          changed_by: string | null
+          changed_data: Json | null
+          id: number
+          operation: string
+          table_name: string
+        }
+        Insert: {
+          changed_at?: string | null
+          changed_by?: string | null
+          changed_data?: Json | null
+          id?: number
+          operation: string
+          table_name: string
+        }
+        Update: {
+          changed_at?: string | null
+          changed_by?: string | null
+          changed_data?: Json | null
+          id?: number
+          operation?: string
+          table_name?: string
+        }
+        Relationships: []
+      }
       crimes: {
         Row: {
           actions: string | null
