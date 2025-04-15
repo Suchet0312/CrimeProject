@@ -129,30 +129,30 @@ export type Database = {
       firs: {
         Row: {
           actions: string | null
-          crimetype: string | null
+          crimetype: string
           firnumber: number
-          location: string | null
-          reportedby: string | null
-          reporteddate: string | null
-          status: string | null
+          location: string
+          reportedby: string
+          reporteddate: string
+          status: string
         }
         Insert: {
           actions?: string | null
-          crimetype?: string | null
+          crimetype: string
           firnumber: number
-          location?: string | null
-          reportedby?: string | null
-          reporteddate?: string | null
-          status?: string | null
+          location: string
+          reportedby: string
+          reporteddate: string
+          status: string
         }
         Update: {
           actions?: string | null
-          crimetype?: string | null
+          crimetype?: string
           firnumber?: number
-          location?: string | null
-          reportedby?: string | null
-          reporteddate?: string | null
-          status?: string | null
+          location?: string
+          reportedby?: string
+          reporteddate?: string
+          status?: string
         }
         Relationships: []
       }

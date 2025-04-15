@@ -72,6 +72,8 @@ const FIR = () => {
 
   const handleAddFIR = async () => {
     try {
+      console.log("Adding FIR with status:", newFIR.status);
+      
       // Get the max FIR number to determine the next number
       const { data: maxFirData, error: maxFirError } = await supabase
         .from('firs')
@@ -83,19 +85,26 @@ const FIR = () => {
       
       const nextFirNumber = maxFirData && maxFirData.length > 0 ? maxFirData[0].firnumber + 1 : 1001;
       
+      // Ensure status is one of the allowed values
+      const allowedStatuses = ["Open", "Under Investigation", "Closed"];
+      const status = allowedStatuses.includes(newFIR.status) ? newFIR.status : "Open";
+      
       const { error } = await supabase
         .from('firs')
         .insert({
           firnumber: nextFirNumber,
           reporteddate: newFIR.reporteddate,
           crimetype: newFIR.crimetype,
-          status: newFIR.status,
+          status: status,
           location: newFIR.location,
           reportedby: newFIR.reportedby,
           actions: newFIR.actions
         });
 
-      if (error) throw error;
+      if (error) {
+        console.error("Error details:", error);
+        throw error;
+      }
       
       setIsAddDialogOpen(false);
       setNewFIR({
@@ -351,6 +360,7 @@ const FIR = () => {
             <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
               <Select 
+                defaultValue="Open"
                 value={newFIR.status}
                 onValueChange={(value) => setNewFIR({...newFIR, status: value})}
               >
