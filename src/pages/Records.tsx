@@ -283,7 +283,7 @@ const Records = () => {
                 {filteredRecords.length > 0 ? (
                   filteredRecords.map((record) => (
                     <TableRow key={record.caseid} className="hover:bg-muted/50">
-                      <TableCell className="font-medium text-crime-orange">CR-{record.caseid}</TableCell>
+                      <TableCell className="font-medium text-crime-orange">{record.caseid}</TableCell>
                       <TableCell>{record.type}</TableCell>
                       <TableCell>{new Date(record.date).toLocaleDateString()}</TableCell>
                       <TableCell>{record.location}</TableCell>
