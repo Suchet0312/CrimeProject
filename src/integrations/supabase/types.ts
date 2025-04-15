@@ -36,6 +36,36 @@ export type Database = {
         }
         Relationships: []
       }
+      crime_criminal: {
+        Row: {
+          caseid: number
+          criminalid: number
+        }
+        Insert: {
+          caseid: number
+          criminalid: number
+        }
+        Update: {
+          caseid?: number
+          criminalid?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crime_criminal_caseid_fkey"
+            columns: ["caseid"]
+            isOneToOne: false
+            referencedRelation: "crimes"
+            referencedColumns: ["caseid"]
+          },
+          {
+            foreignKeyName: "crime_criminal_criminalid_fkey"
+            columns: ["criminalid"]
+            isOneToOne: false
+            referencedRelation: "criminals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crimes: {
         Row: {
           actions: string | null
