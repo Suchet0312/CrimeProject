@@ -28,22 +28,22 @@ const Dashboard = () => {
           .from('crimes')
           .select('*', { count: 'exact', head: true });
           
-        // Get active investigations
+        // Get active investigations - count only open or ongoing investigations
         const { count: activeInvestigationsCount } = await supabase
           .from('investigations')
           .select('*', { count: 'exact', head: true })
-          .eq('status', 'Active');
+          .or('status.eq.open,status.eq.ongoing');
           
         // Get FIR count as registered personnel (as a placeholder)
         const { count: firCount } = await supabase
           .from('firs')
           .select('*', { count: 'exact', head: true });
           
-        // Get pending cases
+        // Get pending cases - count FIRs with status Open or Under Investigation
         const { count: pendingCasesCount } = await supabase
-          .from('crimes')
+          .from('firs')
           .select('*', { count: 'exact', head: true })
-          .eq('status', 'Pending');
+          .or('status.eq.Open,status.eq.Under Investigation');
           
         setStats({
           totalCases: crimesCount?.toString() || '0',
