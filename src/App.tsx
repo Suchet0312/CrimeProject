@@ -16,6 +16,8 @@ import Criminals from "./pages/Criminals";
 import FIR from "./pages/FIR";
 import Investigations from "./pages/Investigations";
 import Triggers from "./pages/Triggers";
+import Admin from "./pages/Admin";
+import Index from "./pages/Index";
 
 const queryClient = new QueryClient();
 
@@ -27,13 +29,13 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            {/* Auth Routes */}
+            {/* Public Routes */}
+            <Route path="/" element={<Index />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             
             {/* Protected Routes */}
             <Route path="/" element={<MainLayout />}>
-              <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/records" element={<Records />} />
               <Route path="/criminals" element={<Criminals />} />
@@ -41,7 +43,7 @@ const App = () => (
               <Route path="/investigations" element={<Investigations />} />
               <Route path="/triggers" element={<Triggers />} />
               <Route path="/search" element={<Search />} />
-              <Route path="/admin" element={<Dashboard />} /> {/* Placeholder */}
+              <Route path="/admin" element={<Admin />} /> 
             </Route>
             
             {/* 404 Route */}
