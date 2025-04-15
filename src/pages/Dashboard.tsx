@@ -123,7 +123,7 @@ const Dashboard = () => {
     fetchStats();
     fetchRecentActivities();
 
-    // Set up subscription for real-time updates
+    // Set up subscription for real-time updates on crimes table
     const crimesSubscription = supabase
       .channel('public:crimes')
       .on('postgres_changes', { 
@@ -133,6 +133,7 @@ const Dashboard = () => {
       }, () => fetchStats())
       .subscribe();
 
+    // Set up subscription for real-time updates on investigations table
     const investigationsSubscription = supabase
       .channel('public:investigations')
       .on('postgres_changes', { 
@@ -142,6 +143,7 @@ const Dashboard = () => {
       }, () => fetchStats())
       .subscribe();
 
+    // Set up subscription for real-time updates on firs table
     const firsSubscription = supabase
       .channel('public:firs')
       .on('postgres_changes', { 
@@ -151,6 +153,7 @@ const Dashboard = () => {
       }, () => fetchStats())
       .subscribe();
 
+    // Set up subscription for real-time updates on audit_log table
     const auditLogSubscription = supabase
       .channel('public:audit_log')
       .on('postgres_changes', { 
